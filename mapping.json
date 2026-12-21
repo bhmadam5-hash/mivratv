@@ -1,0 +1,16 @@
+{
+  "defaultCdn": "http://edge01.cdn.omxx.net",
+  "defaultTemplate": "{cdn}/live/{lang}/{country}/{group}/{slug}/index.m3u8",
+  "rules": {
+    "1058129": {
+      "name": "Channel 1058129",
+      "lang": "ar",
+      "country": "qa",
+      "group": "live",
+      "slug": "channel_1058129",
+      "overlayText": "مباشر - 1058129",
+      "sourceUrl": "http://clouadflair-01.url-fue.com:80/live/Fabioitalia1/54i5aucspq/1058129.m3u8",
+      "mappedUrl": "http://edge01.cdn.omxx.net/live/ar/qa/live/channel_1058129/index.m3u8"
+    }
+  }
+}

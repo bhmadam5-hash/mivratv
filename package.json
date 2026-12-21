@@ -1,0 +1,12 @@
+{
+  "name": "xtream-hls-proxy",
+  "version": "1.0.0",
+  "main": "node.js",
+  "scripts": {
+    "start": "node node.js",
+    "dev": "node node.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}
