@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>مشغل البروكسي المحمي</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <script src="./api-config.js"></script>
+  <style>
+    :root {
+      --bg: #070a12;
+      --panel: rgba(17, 24, 39, .92);
+      --panel-2: #111827;
+      --line: rgba(148, 163, 184, .16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #8b5cf6;
+      --accent-2: #06b6d4;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Tahoma, Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(139,92,246,.18), transparent 28rem),
+        radial-gradient(circle at 85% 85%, rgba(6,182,212,.12), transparent 30rem),
+        var(--bg);
+      padding: 28px 16px;
+    }
+    .shell {
+      width: min(1120px, 100%);
+      margin: auto;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: var(--panel);
+      backdrop-filter: blur(16px);
+      box-shadow: 0 24px 70px rgba(0,0,0,.42);
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 20px 24px;
+      border-bottom: 1px solid var(--line);
+      background: linear-gradient(135deg, rgba(139,92,246,.11), rgba(6,182,212,.06));
+    }
+    h1 { margin: 0; font-size: 20px; letter-spacing: -.2px; }
+    .secure {
+      color: #c4b5fd;
+      border: 1px solid rgba(167,139,250,.28);
+      background: rgba(139,92,246,.12);
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    .content { display: grid; grid-template-columns: 390px 1fr; }
+    .form, .preview { padding: 22px; }
+    .form { border-left: 1px solid var(--line); }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: 14px 0 7px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    input, textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: rgba(3,7,18,.72);
+      color: var(--text);
+      outline: none;
+      padding: 11px 12px;
+      transition: .18s ease;
+    }
+    input:focus, textarea:focus {
+      border-color: rgba(139,92,246,.75);
+      box-shadow: 0 0 0 3px rgba(139,92,246,.12);
+    }
+    textarea { direction: ltr; resize: vertical; min-height: 145px; font-family: Consolas, monospace; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    button {
+      border: 0;
+      border-radius: 10px;
+      min-height: 43px;
+      padding: 9px 12px;
+      color: #fff;
+      background: linear-gradient(135deg, var(--accent), #6366f1);
+      cursor: pointer;
+      font-weight: 800;
+      transition: transform .15s ease, filter .15s ease;
+    }
+    button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    button.secondary { background: #263246; }
+    button.copy { background: linear-gradient(135deg, #0891b2, #0ea5e9); }
+    .protected-url { direction: ltr; font-size: 12px; color: #c4b5fd; }
+    .status {
+      min-height: 20px;
+      margin: 12px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .status.error { color: #fca5a5; }
+    .status.success { color: #86efac; }
+    .player {
+      position: relative;
+      min-height: 360px;
+      border-radius: 14px;
+      overflow: hidden;
+      background: #020617;
+      border: 1px solid var(--line);
+    }
+    video { width: 100%; height: 100%; min-height: 360px; display: block; background: #020617; }
+    .overlay {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      max-width: calc(100% - 28px);
+      border-right: 3px solid var(--danger);
+      border-radius: 7px;
+      background: rgba(2,6,23,.78);
+      backdrop-filter: blur(8px);
+      padding: 7px 10px;
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .privacy-note {
+      margin-top: 12px;
+      border: 1px solid rgba(34,197,94,.16);
+      border-radius: 10px;
+      background: rgba(34,197,94,.07);
+      color: #bbf7d0;
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.7;
+    }
+    @media (max-width: 850px) {
+      .content { grid-template-columns: 1fr; }
+      .form { border-left: 0; border-bottom: 1px solid var(--line); }
+      .player, video { min-height: 260px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <h1>مشغل وتحويل البث المحمي</h1>
+      <span class="secure">HMAC + AES-GCM · روابط مؤقتة</span>
+    </header>
+
+    <div class="content">
+      <section class="form">
+        <label for="sourceUrl">رابط XTREAM أو M3U8 الأصلي</label>
+        <input id="sourceUrl" type="url" placeholder="https://example.com/live/user/pass/123.m3u8" />
+
+        <div class="grid">
+          <div>
+            <label for="streamName">اسم القناة</label>
+            <input id="streamName" value="قناة البث" />
+          </div>
+          <div>
+            <label for="ttl">مدة الحماية (دقيقة)</label>
+            <input id="ttl" type="number" min="1" max="1440" value="60" />
+          </div>
+        </div>
+
+        <label for="overlayInput">الكتابة فوق البث</label>
+        <input id="overlayInput" value="بث مباشر" oninput="applyOverlay()" />
+
+        <label for="protectedUrl">الرابط المحمي النهائي</label>
+        <input id="protectedUrl" class="protected-url" readonly placeholder="سيظهر بعد إنشاء الحماية" />
+
+        <div class="actions">
+          <button type="button" onclick="createProtectedLink()">إنشاء الرابط المحمي</button>
+          <button type="button" onclick="playProtected()">تشغيل البث</button>
+          <button type="button" class="copy" onclick="copyProtectedLink()">نسخ الرابط</button>
+          <button type="button" class="secondary" onclick="downloadPlaylist()">تحميل M3U8</button>
+        </div>
+
+        <div id="status" class="status">جاهز لإنشاء رابط محمي</div>
+
+        <label for="jsonBox">الإعدادات (اختياري)</label>
+        <textarea id="jsonBox" spellcheck="false"></textarea>
+      </section>
+
+      <section class="preview">
+        <div class="player">
+          <video id="video" controls autoplay playsinline></video>
+          <div id="overlayBox" class="overlay">بث مباشر</div>
+        </div>
+        <div class="privacy-note">
+          لا يتم تضمين عنوان البث الأصلي في الرابط المحمي المعروض أو في قائمة التشغيل.
+          تنتهي صلاحية الرابط تلقائياً حسب المدة المحددة.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    let hls = null;
+    let currentProtectedUrl = "";
+    let expiresAt = 0;
+    const API_BASE_URL = (window.API_BASE_URL || "").replace(/\/+$/, "");
+
+    function setStatus(message, kind = "") {
+      const status = document.getElementById("status");
+      status.textContent = message;
+      status.className = `status ${kind}`;
+    }
+
+    function applyOverlay() {
+      document.getElementById("overlayBox").textContent =
+        document.getElementById("overlayInput").value.trim() || "بث مباشر";
+    }
+
+    async function readJsonResponse(response) {
+      const body = await response.text();
+      if (response.status === 405) {
+        throw new Error("الخادم رفض POST على /api/sign. شغّل تطبيق Node.js وافتح الصفحة من عنوانه، مثل http://localhost:3000 — الاستضافة الثابتة لا تشغّل هذا الـ API.");
+      }
+      if (!body.trim()) {
+        throw new Error(`الخادم أعاد رداً فارغاً (HTTP ${response.status}). تأكد أن السيرفر يعمل ثم أعد المحاولة.`);
+      }
+
+      let data;
+      try {
+        data = JSON.parse(body);
+      } catch {
+        throw new Error(`ردّ الخادم ليس JSON صالحاً (HTTP ${response.status}). تأكد من فتح الصفحة عبر السيرفر.`);
+      }
+
+      if (!response.ok) throw new Error(data.error || `فشل الطلب (HTTP ${response.status})`);
+      return data;
+    }
+
+    async function createProtectedLink() {
+      const sourceUrl = document.getElementById("sourceUrl").value.trim();
+      if (!sourceUrl) {
+        setStatus("أدخل رابط البث أولاً", "error");
+        document.getElementById("sourceUrl").focus();
+        return null;
+      }
+
+      const ttlMinutes = document.getElementById("ttl").value;
+      setStatus("جاري تشفير وتوقيع الرابط...");
+
+      try {
+        const response = await fetch(`${API_BASE_URL}/api/sign`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            url: sourceUrl,
+            ttlSeconds: Math.max(60, Number(ttlMinutes) * 60)
+          })
+        });
+        const data = await readJsonResponse(response);
+
+        currentProtectedUrl = new URL(data.proxyUrl, location.origin).href;
+        expiresAt = data.expiresAt;
+        document.getElementById("protectedUrl").value = currentProtectedUrl;
+        document.getElementById("jsonBox").value = JSON.stringify({
+          name: document.getElementById("streamName").value.trim(),
+          protectedUrl: currentProtectedUrl,
+          expiresAt: new Date(expiresAt).toISOString()
+        }, null, 2);
+        setStatus("تم إنشاء رابط محمي صالح لمدة محددة", "success");
+        return currentProtectedUrl;
+      } catch (error) {
+        setStatus(error.message, "error");
+        return null;
+      }
+    }
+
+    async function playProtected() {
+      const url = currentProtectedUrl || await createProtectedLink();
+      if (!url) return;
+      const video = document.getElementById("video");
+      applyOverlay();
+      if (hls) { hls.destroy(); hls = null; }
+
+      if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = url;
+        video.play().catch(() => {});
+        setStatus("البث يعمل عبر مشغل المتصفح المحمي", "success");
+      } else if (window.Hls && Hls.isSupported()) {
+        hls = new Hls({ enableWorker: true });
+        hls.loadSource(url);
+        hls.attachMedia(video);
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          video.play().catch(() => {});
+          setStatus("البث يعمل عبر HLS المحمي", "success");
+        });
+        hls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) setStatus(`تعذر تشغيل البث: ${data.details}`, "error");
+        });
+      } else {
+        setStatus("المتصفح لا يدعم تشغيل HLS", "error");
+      }
+    }
+
+    async function copyProtectedLink() {
+      const url = currentProtectedUrl || await createProtectedLink();
+      if (!url) return;
+      try {
+        await navigator.clipboard.writeText(url);
+        setStatus("تم نسخ الرابط المحمي", "success");
+      } catch {
+        document.getElementById("protectedUrl").select();
+        setStatus("حدد الرابط وانسخه يدوياً", "error");
+      }
+    }
+
+    async function downloadPlaylist() {
+      const url = currentProtectedUrl || await createProtectedLink();
+      if (!url) return;
+      const name = document.getElementById("streamName").value.trim() || "channel";
+      const content = `#EXTM3U\n#EXTINF:-1,${name}\n${url}\n`;
+      const blob = new Blob([content], { type: "application/vnd.apple.mpegurl" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "protected-playlist.m3u8";
+      link.click();
+      URL.revokeObjectURL(link.href);
+      setStatus("تم تحميل ملف M3U8 المحمي", "success");
+    }
+
+    applyOverlay();
+  </script>
+</body>
+</html>
