@@ -239,7 +239,12 @@
         throw new Error(`ردّ الخادم ليس JSON صالحاً (HTTP ${response.status}). تأكد من فتح الصفحة عبر السيرفر.`);
       }
 
-      if (!response.ok) throw new Error(data.error || `فشل الطلب (HTTP ${response.status})`);
+      if (!response.ok) {
+        const error = data.error || `فشل الطلب (HTTP ${response.status})`;
+        throw new Error(data.rejectedHost
+          ? `${error} (rejectedHost: ${data.rejectedHost})`
+          : error);
+      }
       return data;
     }
 
