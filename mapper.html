@@ -80,7 +80,10 @@
       if(!body.trim())throw new Error(`الخادم أعاد رداً فارغاً (HTTP ${response.status}). تأكد من تشغيل السيرفر.`);
       let data;
       try{data=JSON.parse(body);}catch{throw new Error(`ردّ الخادم ليس JSON صالحاً (HTTP ${response.status}). افتح الصفحة عبر السيرفر.`);}
-      if(!response.ok)throw new Error(data.error||`فشل الطلب (HTTP ${response.status})`);
+      if(!response.ok){
+        const error=data.error||`فشل الطلب (HTTP ${response.status})`;
+        throw new Error(data.rejectedHost?`${error} (rejectedHost: ${data.rejectedHost})`:error);
+      }
       return data;
     }
     async function createLink(){
