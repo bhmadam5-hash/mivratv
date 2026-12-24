@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>محول روابط البث المحمي</title>
-  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <script src="./api-config.js"></script>
   <style>
     :root { --bg:#070914; --card:#111827; --line:#293449; --text:#f8fafc; --muted:#94a3b8; --violet:#8b5cf6; --cyan:#06b6d4; }
@@ -47,15 +46,11 @@
         <input id="sourceUrl" type="url" placeholder="https://example.com/live/user/pass/123.m3u8" />
         <div class="row">
           <div><label>اسم القناة</label><input id="name" value="قناة البث" /></div>
-          <div><label>الصلاحية بالدقائق</label><input id="ttl" type="number" min="1" max="1440" value="60" /></div>
         </div>
-        <label>الكتابة فوق البث</label>
-        <input id="overlayText" value="بث مباشر" oninput="applyOverlay()" />
         <label>الرابط المحمي النهائي</label>
         <input id="protectedUrl" class="protected" readonly placeholder="سيظهر الرابط المحمي هنا" />
         <div class="actions">
           <button onclick="createLink()">إنشاء الرابط</button>
-          <button onclick="playLink()">تشغيل البث</button>
           <button class="secondary" onclick="copyLink()">نسخ الرابط</button>
           <button class="secondary" onclick="downloadM3u8()">تحميل M3U8</button>
         </div>
@@ -64,16 +59,14 @@
         <textarea id="jsonBox" readonly></textarea>
       </section>
       <section class="panel">
-        <div class="player"><video id="video" controls autoplay playsinline></video><div id="overlay" class="overlay">بث مباشر</div></div>
-        <div class="note">عنوان المصدر لا يظهر في الرابط المحمي أو ملف التشغيل، وجميع أقسام HLS وTS يعاد توجيهها عبر البروكسي المؤقت.</div>
+        <div class="note">للرابط مدة توقيع أولية محدودة، ويجدّد Mivra TV صلاحيته تلقائياً أثناء المشاهدة. افتح الرابط أو ملف M3U8 داخل التطبيق؛ لا يعمل تشغيل البث في المتصفح أو المشغلات الخارجية.</div>
       </section>
     </div>
   </main>
   <script>
-    let hls=null, protectedUrl="", expiresAt=0;
+    let protectedUrl="", expiresAt=0;
     const API_BASE_URL=(window.API_BASE_URL||"").replace(/\/+$/,"");
     function status(text, cls=""){const el=document.getElementById("status");el.textContent=text;el.className="status "+cls;}
-    function applyOverlay(){document.getElementById("overlay").textContent=document.getElementById("overlayText").value.trim()||"بث مباشر";}
     async function readJsonResponse(response){
       const body=await response.text();
       if(response.status===405)throw new Error("الخادم رفض POST على /api/sign. شغّل تطبيق Node.js وافتح الصفحة من عنوانه، مثل http://localhost:3000/mapper — الاستضافة الثابتة لا تشغّل هذا الـ API.");
@@ -91,20 +84,13 @@
       if(!source){status("أدخل رابط البث أولاً","err");document.getElementById("sourceUrl").focus();return null;}
       try{
         status("جاري إنشاء الحماية...");
-        const response=await fetch(`${API_BASE_URL}/api/sign`,{method:"POST",headers:{'Content-Type':'application/json'},body:JSON.stringify({url:source,ttlSeconds:Math.max(60,Number(document.getElementById("ttl").value)*60)})});
+        const response=await fetch(`${API_BASE_URL}/api/sign`,{method:"POST",headers:{'Content-Type':'application/json'},body:JSON.stringify({url:source})});
         const data=await readJsonResponse(response);
         protectedUrl=new URL(data.proxyUrl,location.origin).href;expiresAt=data.expiresAt;
         document.getElementById("protectedUrl").value=protectedUrl;
         document.getElementById("jsonBox").value=JSON.stringify({name:document.getElementById("name").value.trim(),protectedUrl,expiresAt:new Date(expiresAt).toISOString()},null,2);
-        status("تم إنشاء رابط محمي مؤقت","ok");return protectedUrl;
+        status("تم إنشاء الرابط؛ يجدد Mivra TV توقيعه تلقائياً أثناء المشاهدة","ok");return protectedUrl;
       }catch(error){status(error.message,"err");return null;}
-    }
-    async function playLink(){
-      const url=protectedUrl||await createLink();if(!url)return;
-      const video=document.getElementById("video");applyOverlay();if(hls){hls.destroy();hls=null;}
-      if(video.canPlayType("application/vnd.apple.mpegurl")){video.src=url;video.play().catch(()=>{});status("البث يعمل عبر المشغل المحمي","ok");}
-      else if(window.Hls&&Hls.isSupported()){hls=new Hls({enableWorker:true});hls.loadSource(url);hls.attachMedia(video);hls.on(Hls.Events.MANIFEST_PARSED,()=>{video.play().catch(()=>{});status("البث يعمل عبر HLS المحمي","ok");});hls.on(Hls.Events.ERROR,(_,d)=>{if(d.fatal)status("تعذر تشغيل البث: "+d.details,"err");});}
-      else status("المتصفح لا يدعم HLS","err");
     }
     async function copyLink(){const url=protectedUrl||await createLink();if(!url)return;try{await navigator.clipboard.writeText(url);status("تم نسخ الرابط المحمي","ok");}catch{document.getElementById("protectedUrl").select();status("انسخ الرابط المحدد يدوياً","err");}}
     async function downloadM3u8(){const url=protectedUrl||await createLink();if(!url)return;const name=document.getElementById("name").value.trim()||"channel";const blob=new Blob([`#EXTM3U\n#EXTINF:-1,${name}\n${url}\n`],{type:"application/vnd.apple.mpegurl"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="protected-playlist.m3u8";a.click();URL.revokeObjectURL(a.href);status("تم تحميل ملف M3U8 المحمي","ok");}
